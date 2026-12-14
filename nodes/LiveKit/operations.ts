@@ -39,8 +39,44 @@ export function stringMap(value: unknown, field: string): Record<string, string>
 		throw new Error(`${field} must be a JSON object`);
 	}
 	const out: Record<string, string> = {};
-	for (const [k, v] of Object.entries(parsed)) out[k] = String(v);
+	for (const [k, v] of Object.entries(parsed)) {
+		const value = String(v);
+		if (/[\r\n\0]/.test(k) || /[\r\n\0]/.test(value)) {
+			throw new Error(`${field} must not contain line breaks or NUL characters`);
+		}
+		out[k] = value;
+	}
 	return Object.keys(out).length ? out : undefined;
+}
+
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+
+// Parses a JSON object field of SIP headers; names must be RFC 7230 tokens.
+export function headerMap(value: unknown, field: string): Record<string, string> | undefined {
+	const out = stringMap(value, field);
+	for (const name of Object.keys(out ?? {})) {
+		if (!HEADER_NAME.test(name)) throw new Error(`${field}: "${name}" is not a valid header name`);
+	}
+	return out;
+}
+
+// Checks a transfer target is a sip: or tel: URI.
+export function transferTarget(value: string): string {
+	if (!/^(sip|sips|tel):\S+$/i.test(value)) {
+		throw new Error('Transfer To must be a sip:, sips: or tel: URI');
+	}
+	return value;
+}
+
+export const MAX_TOKEN_TTL = 86400;
+
+// Access token lifetime in seconds: a whole number from 1 to MAX_TOKEN_TTL.
+export function accessTokenTtl(value: unknown): number {
+	const ttl = value === undefined || value === '' ? 3600 : Number(value);
+	if (!Number.isInteger(ttl) || ttl < 1 || ttl > MAX_TOKEN_TTL) {
+		throw new Error(`Time to Live must be a whole number of seconds from 1 to ${MAX_TOKEN_TTL}`);
+	}
+	return ttl;
 }
 
 const seconds = (value: unknown) => (Number(value) > 0 ? `${Number(value)}s` : undefined);
@@ -179,9 +215,9 @@ export const builders: Record<string, Builder> = {
 			body: compact({
 				room_name: room,
 				participant_identity: str(get, 'identity'),
-				transfer_to: str(get, 'transferTo'),
+				transfer_to: transferTarget(str(get, 'transferTo')),
 				play_dialtone: o.playDialtone ? true : undefined,
-				headers: stringMap(o.headers, 'Headers'),
+				headers: headerMap(o.headers, 'Headers'),
 				ringing_timeout: seconds(o.ringingTimeout),
 			}),
 		};
@@ -202,7 +238,7 @@ export const builders: Record<string, Builder> = {
 				participant_metadata: o.participantMetadata,
 				participant_attributes: stringMap(o.participantAttributes, 'Participant Attributes'),
 				dtmf: o.dtmf,
-				headers: stringMap(o.headers, 'Headers'),
+				headers: headerMap(o.headers, 'Headers'),
 				ringing_timeout: seconds(o.ringingTimeout),
 				max_call_duration: seconds(o.maxCallDuration),
 				wait_until_answered: o.waitUntilAnswered ? true : undefined,
@@ -259,7 +295,7 @@ export const builders: Record<string, Builder> = {
 						numbers,
 						transport: o.transport,
 						metadata: o.metadata,
-						headers: stringMap(o.headers, 'Headers'),
+						headers: headerMap(o.headers, 'Headers'),
 						media,
 					}),
 				},
@@ -279,7 +315,7 @@ export const builders: Record<string, Builder> = {
 					allowed_numbers: allowedNumbers.length ? allowedNumbers : undefined,
 					metadata: o.metadata,
 					include_headers: o.includeHeaders,
-					headers_to_attributes: stringMap(o.headersToAttributes, 'Headers to Attributes'),
+					headers_to_attributes: headerMap(o.headersToAttributes, 'Headers to Attributes'),
 					krisp_enabled: o.krispEnabled ? true : undefined,
 					media,
 				}),
@@ -395,13 +431,14 @@ export function buildAccessToken(get: Getter): { claims: TokenClaims; identity: 
 	if (!identity) throw new Error('Identity is required');
 	const o = obj(get, 'tokenOptions');
 	const room = str(get, 'roomName');
+	if (!room) throw new Error('Room Name is required');
 	const video: VideoGrant = {
 		roomJoin: true,
 		canPublish: o.canPublish !== false,
 		canSubscribe: o.canSubscribe !== false,
 		canPublishData: o.canPublishData !== false,
 	};
-	if (room) video.room = room;
+	video.room = room;
 	const claims: TokenClaims = { video };
 	if (o.name) claims.name = String(o.name);
 	if (o.metadata) claims.metadata = String(o.metadata);
@@ -416,10 +453,21 @@ export function buildAccessToken(get: Getter): { claims: TokenClaims; identity: 
 	return { claims, identity };
 }
 
+// Twirp endpoint on the credential's server. Accepts http(s) and ws(s) URLs without user info, query or fragment.
 export function twirpUrl(serverUrl: string, service: string, method: string): string {
-	const base = serverUrl
-		.trim()
-		.replace(/^ws(s?):\/\//i, 'http$1://')
-		.replace(/\/+$/, '');
-	return `${base}/twirp/livekit.${service}/${method}`;
+	let url: URL;
+	try {
+		url = new URL(serverUrl.trim());
+	} catch {
+		throw new Error('Server URL is not a valid URL');
+	}
+	if (!['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol)) {
+		throw new Error('Server URL must use http, https, ws or wss');
+	}
+	if (url.username || url.password || url.search || url.hash) {
+		throw new Error('Server URL must not contain user info, a query or a fragment');
+	}
+	const scheme = url.protocol === 'wss:' || url.protocol === 'https:' ? 'https' : 'http';
+	const path = url.pathname.replace(/\/+$/, '');
+	return `${scheme}://${url.host}${path}/twirp/livekit.${service}/${method}`;
 }

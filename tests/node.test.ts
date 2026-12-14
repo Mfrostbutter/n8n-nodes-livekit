@@ -150,6 +150,16 @@ test('access token is signed locally and sends no request', async () => {
 	assert.equal(claims.exp - claims.nbf, 120);
 });
 
+test('access token without a room or over the ttl cap fails and signs nothing', async () => {
+	seen.length = 0;
+	await assert.rejects(run([{ resource: 'accessToken', operation: 'create', identity: 'tester' }]), /Room Name/);
+	await assert.rejects(
+		run([{ resource: 'accessToken', operation: 'create', identity: 'tester', roomName: 'r1', ttl: 86401 }]),
+		/Time to Live/,
+	);
+	assert.equal(seen.length, 0);
+});
+
 test('a missing required field fails before any request', async () => {
 	seen.length = 0;
 	await assert.rejects(run([{ resource: 'accessToken', operation: 'create', identity: '' }]), /Identity/);

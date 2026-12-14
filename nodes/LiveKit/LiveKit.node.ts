@@ -9,7 +9,14 @@ import type {
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { properties } from './description';
-import { buildAccessToken, buildRequest, redact, twirpUrl, withTrunkAuth } from './operations';
+import {
+	accessTokenTtl,
+	buildAccessToken,
+	buildRequest,
+	redact,
+	twirpUrl,
+	withTrunkAuth,
+} from './operations';
 import { signToken } from './token';
 
 // Lifetime of the per-request API token.
@@ -57,7 +64,7 @@ export class LiveKit implements INodeType {
 
 				if (resource === 'accessToken') {
 					const { claims, identity } = buildAccessToken(get);
-					const ttlSeconds = Number(get('ttl', 3600)) || 3600;
+					const ttlSeconds = accessTokenTtl(get('ttl', 3600));
 					const token = signToken(claims, { apiKey, apiSecret, ttlSeconds, identity });
 					out.push({
 						json: {

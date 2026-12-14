@@ -192,7 +192,8 @@ export const properties: INodeProperties[] = [
 		name: 'roomName',
 		type: 'string',
 		default: '',
-		description: 'Room the token may join. Empty allows any room.',
+		required: true,
+		description: 'Room the token may join',
 		...show(['accessToken'], ['create']),
 	},
 	{
@@ -793,6 +794,8 @@ export const properties: INodeProperties[] = [
 		name: 'ttl',
 		type: 'number',
 		default: 3600,
+		typeOptions: { minValue: 1, maxValue: 86400 },
+		description: 'At most 86400 (one day)',
 		...show(['accessToken'], ['create']),
 	},
 	{

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## AR-LK-01 LiveKit handoff\nThe voice worker posts here after the handover line has played. n8n loads the session, builds the return UUI (AR-14) and sends the SIP transfer through the LiveKit node with the UUI as a User-to-User header. Answers {ok}. Set the transfer target in TransferRequest to the agent queue number.",
+        "content": "## AR-LK-01 LiveKit handoff\nThe voice worker posts {sessionId, summary} here after the handover line has played. n8n loads the session, builds the return UUI (AR-14) and sends the SIP transfer through the LiveKit node with the UUI as a User-to-User header. Answers {ok}.\n\nThe room and participant identity come from the session row (columns room and identity), never from the request: an unknown session answers session_not_found and transfers nothing. The bearer on ReceiveHandoff can still transfer any caller that has a session row, so treat it as a high-value secret. Set the transfer target in TransferRequest to the agent queue number.",
         "width": 760,
         "height": 150
       },
@@ -143,7 +143,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        416,
+        624,
         0
       ]
     },
@@ -154,13 +154,13 @@
             {
               "id": "385f97fb-6529-58d7-bf86-93d31bb2a351",
               "name": "room",
-              "value": "={{ $('ReceiveHandoff').first().json.body.room }}",
+              "value": "={{ $('LoadSession').first().json.room }}",
               "type": "string"
             },
             {
               "id": "13fa81ae-ed50-59d8-a828-7d14e41b1e87",
               "name": "identity",
-              "value": "={{ $('ReceiveHandoff').first().json.body.identity }}",
+              "value": "={{ $('LoadSession').first().json.identity }}",
               "type": "string"
             },
             {
@@ -190,7 +190,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        624,
+        832,
         0
       ]
     },
@@ -211,7 +211,7 @@
       "type": "CUSTOM.liveKit",
       "typeVersion": 1,
       "position": [
-        832,
+        1040,
         0
       ],
       "credentials": {
@@ -235,14 +235,14 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1040,
+        1248,
         -104
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ ok: false, error: 'transfer_failed', detail: String(($json.error || {}).message || $json.message || '').slice(0, 200) }) }}",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'transfer_failed' }) }}",
         "options": {
           "responseCode": 200
         }
@@ -252,8 +252,70 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1040,
+        1248,
         104
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "5b0c1f7e-3d1a-4c55-9a1e-2f6d8b7c0a11",
+              "leftValue": "={{ $json.room }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "8e4d2a90-6b3f-4f0e-8c2d-1a9b7e5f3c22",
+              "leftValue": "={{ $json.identity }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c2f1e6a4-7d93-4b8e-a5c1-0e9f3d2b6a33",
+      "name": "SessionFound",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'session_not_found' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f7a3b9d1-2c8e-4e6f-b0a4-5d1c9e8f7a44",
+      "name": "RespondNoSession",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        624,
+        208
       ]
     }
   ],
@@ -273,7 +335,7 @@
       "main": [
         [
           {
-            "node": "BuildHandoff",
+            "node": "SessionFound",
             "type": "main",
             "index": 0
           }
@@ -314,6 +376,24 @@
         [
           {
             "node": "RespondFailed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SessionFound": {
+      "main": [
+        [
+          {
+            "node": "BuildHandoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RespondNoSession",
             "type": "main",
             "index": 0
           }

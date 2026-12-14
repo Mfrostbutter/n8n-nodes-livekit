@@ -82,6 +82,14 @@ UUI through a sub-workflow, and sends the SIP transfer with the LiveKit node
 (SIP, Transfer Participant) with the UUI as a `User-to-User` header. It
 answers `{ok: true, transferMs}` or `{ok: false, error}`.
 
+The room and participant identity of the transfer come from the session row,
+not from the request: the `ar_sessions` table needs `room` and `identity`
+columns, written when the session starts (the worker's start call carries
+`room` and `participant.identity`). A request whose session is unknown or has
+no room answers `{ok: false, error: 'session_not_found'}` and transfers
+nothing. Anyone holding the webhook's bearer can still transfer a caller that
+has a session row, so keep that bearer as secret as the LiveKit API secret.
+
 It was written for the voice booking workflow set
 (https://github.com/Mfrostbutter/n8n-voice-booking-agent) and the reference
 worker (https://github.com/Mfrostbutter/n8n-livekit-worker, set
@@ -111,7 +119,12 @@ JSON their types are `CUSTOM.liveKit` and `CUSTOM.liveKitTrigger`. In queue
 mode the package must be on main, every worker and every webhook process, same
 version.
 
-The server URL in the credential may be `https://` or `wss://`.
+The server URL in the credential may be `https://`, `wss://`, `http://` or
+`ws://`, with an optional path prefix; user info, a query or a fragment is
+refused. Private addresses are allowed, since self-hosted LiveKit often runs
+on one. Access tokens need a room name and live at most one day. SIP header
+names must be plain tokens, header and attribute values may not contain line
+breaks, and a transfer target must be a `sip:`, `sips:` or `tel:` URI.
 
 ## Licence
 

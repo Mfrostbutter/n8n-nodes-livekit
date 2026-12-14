@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+	accessTokenTtl,
 	buildAccessToken,
 	buildRequest,
 	builders,
 	redact,
+	headerMap,
+	stringMap,
+	transferTarget,
 	twirpUrl,
 	withTrunkAuth,
 	type Getter,
@@ -315,4 +319,68 @@ test('redact strips trunk passwords at any depth and keeps the rest', () => {
 		trunk: { name: 'n' },
 		rooms: [{ name: 'r' }],
 	});
+});
+
+test('access token needs a room', () => {
+	assert.throws(() => buildAccessToken(getter({ identity: 'tester' })), /Room Name/);
+	assert.throws(() => buildAccessToken(getter({ identity: 'tester', roomName: ' ' })), /Room Name/);
+});
+
+test('access token ttl defaults to an hour and is capped at a day', () => {
+	assert.equal(accessTokenTtl(undefined), 3600);
+	assert.equal(accessTokenTtl(''), 3600);
+	assert.equal(accessTokenTtl(120), 120);
+	assert.equal(accessTokenTtl('86400'), 86400);
+	for (const bad of [0, -5, 1.5, 86401, 'abc']) {
+		assert.throws(() => accessTokenTtl(bad), /Time to Live/, String(bad));
+	}
+});
+
+test('string maps reject line breaks and NUL in keys and values', () => {
+	assert.throws(() => stringMap('{"X-Case":"42\\r\\nX-Evil: 1"}', 'Headers'), /line breaks/);
+	assert.throws(() => stringMap({ 'X-A\nB': '1' }, 'Headers'), /line breaks/);
+	assert.throws(() => stringMap({ a: 'x\u0000' }, 'Attributes'), /NUL/);
+	assert.deepEqual(stringMap('{"vin":"X"}', 'Attributes'), { vin: 'X' });
+});
+
+test('header maps take token header names only', () => {
+	assert.deepEqual(headerMap('{"User-to-User":"313b;encoding=hex"}', 'Headers'), {
+		'User-to-User': '313b;encoding=hex',
+	});
+	assert.throws(() => headerMap({ 'Bad Name': '1' }, 'Headers'), /valid header name/);
+	assert.throws(() => headerMap({ 'X:Y': '1' }, 'Headers'), /valid header name/);
+	assert.equal(headerMap('', 'Headers'), undefined);
+});
+
+test('transfer target must be a sip, sips or tel uri', () => {
+	assert.equal(transferTarget('tel:+4930123'), 'tel:+4930123');
+	assert.equal(transferTarget('sip:+4930@trunk.example.com'), 'sip:+4930@trunk.example.com');
+	assert.equal(transferTarget('sips:agent@pbx.example.com'), 'sips:agent@pbx.example.com');
+	for (const bad of ['', '+4930123', 'http://evil.example', 'sip:a b', 'tel:']) {
+		assert.throws(() => transferTarget(bad), /Transfer To/, bad);
+	}
+	assert.throws(
+		() => buildRequest('sip', 'transfer', getter({ roomName: 'r', identity: 'p', transferTo: 'javascript:x' })),
+		/Transfer To/,
+	);
+});
+
+test('twirp url keeps http, ws and a path prefix', () => {
+	assert.equal(twirpUrl('http://livekit-lab:7880', 'RoomService', 'ListRooms'), 'http://livekit-lab:7880/twirp/livekit.RoomService/ListRooms');
+	assert.equal(twirpUrl('ws://livekit-lab:7880/', 'RoomService', 'ListRooms'), 'http://livekit-lab:7880/twirp/livekit.RoomService/ListRooms');
+	assert.equal(twirpUrl(' https://gw.example.com/livekit/ ', 'SIP', 'X'), 'https://gw.example.com/livekit/twirp/livekit.SIP/X');
+});
+
+test('twirp url rejects other schemes, user info, query and fragment', () => {
+	for (const bad of [
+		'not a url',
+		'file:///etc/passwd',
+		'ftp://x.livekit.cloud',
+		'gopher://x:70',
+		'https://user:pass@x.livekit.cloud',
+		'https://x.livekit.cloud?redirect=1',
+		'https://x.livekit.cloud#frag',
+	]) {
+		assert.throws(() => twirpUrl(bad, 'SIP', 'X'), /Server URL/, bad);
+	}
 });
