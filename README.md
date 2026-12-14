@@ -4,9 +4,11 @@ LiveKit control-plane nodes for n8n. No audio: the nodes call LiveKit's server
 API and receive its webhook events. The agent worker that carries the call
 stays outside n8n.
 
-Status: 0.1.0. A community node package, built as-is for evaluation. It is not
-an official n8n node, does not ship with n8n and carries no support commitment.
-It is not affiliated with LiveKit.
+Status: 0.1.0. A community node package. It is not an official n8n node and
+does not ship with n8n. Until there is an official node, the author supports
+it: bug reports, security fixes and change requests go to him, by issue on this
+repository or directly. This is the author's own commitment, not an n8n support
+agreement. It is not affiliated with LiveKit.
 
 ## Contents
 
