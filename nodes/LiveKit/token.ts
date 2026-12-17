@@ -27,6 +27,9 @@ export interface TokenClaims {
 	[key: string]: unknown;
 }
 
+// Request header that carries one request's grants to the credential. Removed before sending.
+export const GRANTS_HEADER = 'x-livekit-grants';
+
 export interface SignOptions {
 	apiKey: string;
 	apiSecret: string;
@@ -60,18 +63,23 @@ export interface VerifyOptions {
 	toleranceSeconds?: number;
 }
 
+// Decodes a base64url JSON segment; returns undefined on invalid input.
+function decodeSegment(segment: string): unknown {
+	try {
+		return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
+	} catch {
+		return undefined;
+	}
+}
+
 // Verifies a LiveKit HS256 token and returns its claims. Throws on any failure.
 export function verifyToken(token: string, options: VerifyOptions): TokenClaims {
 	const parts = token.split('.');
 	if (parts.length !== 3) throw new Error('malformed token');
 	const [head, body, signature] = parts;
 
-	let header: { alg?: string };
-	try {
-		header = JSON.parse(Buffer.from(head, 'base64url').toString('utf8'));
-	} catch {
-		throw new Error('malformed token header');
-	}
+	const header = decodeSegment(head) as { alg?: string } | undefined;
+	if (!header) throw new Error('malformed token header');
 	if (header.alg !== 'HS256') throw new Error('unsupported algorithm');
 
 	const expected = createHmac('sha256', options.apiSecret).update(`${head}.${body}`).digest();
@@ -80,12 +88,10 @@ export function verifyToken(token: string, options: VerifyOptions): TokenClaims 
 		throw new Error('invalid signature');
 	}
 
-	let claims: TokenClaims & { iss?: string; exp?: number; nbf?: number };
-	try {
-		claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-	} catch {
-		throw new Error('malformed token payload');
-	}
+	const claims = decodeSegment(body) as
+		| (TokenClaims & { iss?: string; exp?: number; nbf?: number })
+		| undefined;
+	if (!claims) throw new Error('malformed token payload');
 
 	const now = options.now ?? Math.floor(Date.now() / 1000);
 	const tolerance = options.toleranceSeconds ?? 10;

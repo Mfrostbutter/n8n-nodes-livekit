@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 
+import { LiveKitApi } from '../credentials/LiveKitApi.credentials';
 import { LiveKit } from '../nodes/LiveKit/LiveKit.node';
 import { LiveKitTrigger } from '../nodes/LiveKit/LiveKitTrigger.node';
 import { bodyHash, signToken, verifyToken } from '../nodes/LiveKit/token';
@@ -75,8 +76,10 @@ function executeContext(items: Record<string, unknown>[], continueOnFail = false
 		getNode: () => ({ name: 'LiveKit', type: 'liveKit', typeVersion: 1, parameters: {} }),
 		continueOnFail: () => continueOnFail,
 		helpers: {
-			httpRequest: async (o: any) => {
-				const res = await fetch(o.url, {
+			// Applies the credential's authenticate, as n8n does, then sends the request.
+			async httpRequestWithAuthentication(name: string, options: any) {
+				const o = await new LiveKitApi().authenticate(creds, { ...options });
+				const res = await fetch(o.baseURL + o.url, {
 					method: o.method,
 					headers: o.headers,
 					body: typeof o.body === 'string' ? o.body : JSON.stringify(o.body),
@@ -184,7 +187,7 @@ function webhookContext(rawBody: Buffer | undefined, authorization: string | und
 		getResponseObject: () => res,
 		getCredentials: async () => creds,
 		getNodeParameter: (name: string, fallback?: unknown) =>
-			name in params ? (params as any)[name] : fallback,
+			name === 'options' ? params : name in params ? (params as any)[name] : fallback,
 		helpers: { returnJsonArray: (json: unknown) => [{ json }] },
 	};
 	return { ctx, response };

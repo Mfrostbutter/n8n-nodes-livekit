@@ -1,4 +1,4 @@
-import type { ICredentialType, INodeProperties } from 'n8n-workflow';
+import type { ICredentialType, Icon, INodeProperties } from 'n8n-workflow';
 
 // Digest authentication for a LiveKit SIP trunk.
 export class LiveKitSipTrunkAuthApi implements ICredentialType {
@@ -6,7 +6,7 @@ export class LiveKitSipTrunkAuthApi implements ICredentialType {
 
 	displayName = 'LiveKit SIP Trunk Auth API';
 
-	icon = 'file:livekit.svg' as const;
+	icon: Icon = { light: 'file:../icons/livekit.svg', dark: 'file:../icons/livekit.dark.svg' };
 
 	documentationUrl = 'https://docs.livekit.io/sip/trunk-inbound/';
 

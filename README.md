@@ -51,8 +51,9 @@ expiry or body hash does not check out (401, no execution).
 
 | Test | Result |
 |---|---|
-| Unit tests (token claims per operation, webhook signature accept and reject, request shapes) | 37 pass |
-| `scripts/smoke.js` against LiveKit server 1.13.11 (self-hosted) and LiveKit Cloud | 27 of 27 checks |
+| Unit tests (token claims per operation, webhook signature accept and reject, request shapes) | 45 pass |
+| `n8n-node lint` (cloud-support rules) | see Known limits |
+| `scripts/smoke.js` against LiveKit server 1.13.11 (self-hosted) and LiveKit Cloud | 27 of 27 checks; re-run on self-hosted 2026-12-17 through the credential's `authenticate` |
 | Loaded into n8n 2.35.5 (self-hosted, regular mode) through `N8N_CUSTOM_EXTENSIONS` | credential test, action node and trigger work |
 | Trigger with real LiveKit events (`application/webhook+json`) | signed events start executions, unsigned requests get 401 |
 | Browser participant joined with a token from the Access Token operation | update, room metadata, send data and remove work on it |
@@ -106,8 +107,11 @@ a Twilio SIP trunk: transfer done in 3.9 s. Not tested on any other carrier.
 ```
 npm install --ignore-scripts
 npm run build
+npm run lint
 npm test
 ```
+
+Tests are `.cts` files so the n8n lint config, which covers `**/*.ts`, leaves them out.
 
 Zero runtime dependencies. Signing uses Node `crypto`.
 

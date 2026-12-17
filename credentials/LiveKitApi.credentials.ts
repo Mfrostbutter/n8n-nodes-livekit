@@ -2,18 +2,20 @@ import type {
 	ICredentialDataDecryptedObject,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	IHttpRequestOptions,
 	INodeProperties,
 } from 'n8n-workflow';
 
-import { signToken } from '../nodes/LiveKit/token';
+import { serverBase } from '../nodes/LiveKit/operations';
+import { GRANTS_HEADER, signToken, type TokenClaims } from '../nodes/LiveKit/token';
 
 export class LiveKitApi implements ICredentialType {
 	name = 'liveKitApi';
 
 	displayName = 'LiveKit API';
 
-	icon = 'file:livekit.svg' as const;
+	icon: Icon = { light: 'file:../icons/livekit.svg', dark: 'file:../icons/livekit.dark.svg' };
 
 	documentationUrl = 'https://docs.livekit.io/home/server/managing-rooms/';
 
@@ -31,6 +33,7 @@ export class LiveKitApi implements ICredentialType {
 			displayName: 'API Key',
 			name: 'apiKey',
 			type: 'string',
+			typeOptions: { password: true },
 			default: '',
 			required: true,
 		},
@@ -44,20 +47,23 @@ export class LiveKitApi implements ICredentialType {
 		},
 	];
 
-	// Signs a list-rooms token. Used by the credential test only.
+	// Signs a short-lived token with the grants the node sent for this request and points it at the server.
 	async authenticate(
 		credentials: ICredentialDataDecryptedObject,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
-		const token = signToken(
-			{ video: { roomList: true } },
-			{
-				apiKey: String(credentials.apiKey),
-				apiSecret: String(credentials.apiSecret),
-				ttlSeconds: 60,
-			},
-		);
-		requestOptions.headers = { ...requestOptions.headers, Authorization: `Bearer ${token}` };
+		const headers = { ...(requestOptions.headers ?? {}) };
+		const grants = headers[GRANTS_HEADER];
+		delete headers[GRANTS_HEADER];
+		const claims: TokenClaims =
+			typeof grants === 'string' ? JSON.parse(grants) : { video: { roomList: true } };
+		const token = signToken(claims, {
+			apiKey: String(credentials.apiKey),
+			apiSecret: String(credentials.apiSecret),
+			ttlSeconds: 60,
+		});
+		requestOptions.headers = { ...headers, Authorization: `Bearer ${token}` };
+		requestOptions.baseURL = serverBase(String(credentials.serverUrl));
 		return requestOptions;
 	}
 

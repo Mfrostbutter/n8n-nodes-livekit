@@ -65,7 +65,8 @@ export const properties: INodeProperties[] = [
 				name: 'Send Data',
 				value: 'sendData',
 				action: 'Send data to participants',
-				description: 'Publish a data message to the room, for example a control message to the agent',
+				description:
+					'Publish a data message to the room, for example a control message to the agent',
 			},
 			{
 				name: 'Update',
@@ -145,7 +146,8 @@ export const properties: INodeProperties[] = [
 				name: 'Create',
 				value: 'create',
 				action: 'Create a SIP trunk',
-				description: 'Create an inbound trunk (calls into LiveKit) or an outbound trunk (calls out)',
+				description:
+					'Create an inbound trunk (calls into LiveKit) or an outbound trunk (calls out)',
 			},
 			{ name: 'Delete', value: 'delete', action: 'Delete a SIP trunk' },
 			{ name: 'Get Many', value: 'getMany', action: 'Get many SIP trunks' },
@@ -545,7 +547,7 @@ export const properties: INodeProperties[] = [
 				options: [
 					{ name: 'All Headers', value: 'SIP_ALL_HEADERS' },
 					{ name: 'None', value: 'SIP_NO_HEADERS' },
-					{ name: 'X-* Headers', value: 'SIP_X_HEADERS' },
+					{ name: 'X- Prefixed Headers', value: 'SIP_X_HEADERS' },
 				],
 			},
 			{

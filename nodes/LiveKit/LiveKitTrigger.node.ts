@@ -14,7 +14,7 @@ export class LiveKitTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'LiveKit Trigger',
 		name: 'liveKitTrigger',
-		icon: 'file:livekit.svg',
+		icon: { light: 'file:../../icons/livekit.svg', dark: 'file:../../icons/livekit.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ") || "all events"}}',
@@ -65,25 +65,34 @@ export class LiveKitTrigger implements INodeType {
 				],
 			},
 			{
-				displayName: 'Room Name Prefix',
-				name: 'roomPrefix',
-				type: 'string',
-				default: '',
-				description: 'Only events from rooms whose name starts with this value',
-			},
-			{
-				displayName: 'Participant Kind',
-				name: 'participantKind',
-				type: 'options',
-				default: 'any',
-				description: 'Only participant and track events from this kind of participant',
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
 				options: [
-					{ name: 'Agent', value: 'AGENT' },
-					{ name: 'Any', value: 'any' },
-					{ name: 'Egress', value: 'EGRESS' },
-					{ name: 'Ingress', value: 'INGRESS' },
-					{ name: 'SIP', value: 'SIP' },
-					{ name: 'Standard', value: 'STANDARD' },
+					{
+						displayName: 'Room Name Prefix',
+						name: 'roomPrefix',
+						type: 'string',
+						default: '',
+						description: 'Only events from rooms whose name starts with this value',
+					},
+					{
+						displayName: 'Participant Kind',
+						name: 'participantKind',
+						type: 'options',
+						default: 'any',
+						description: 'Only participant and track events from this kind of participant',
+						options: [
+							{ name: 'Agent', value: 'AGENT' },
+							{ name: 'Any', value: 'any' },
+							{ name: 'Egress', value: 'EGRESS' },
+							{ name: 'Ingress', value: 'INGRESS' },
+							{ name: 'SIP', value: 'SIP' },
+							{ name: 'Standard', value: 'STANDARD' },
+						],
+					},
 				],
 			},
 		],
@@ -120,10 +129,11 @@ export class LiveKitTrigger implements INodeType {
 			return { noWebhookResponse: true };
 		}
 
+		const options = this.getNodeParameter('options', {}) as IDataObject;
 		const filter = {
 			events: this.getNodeParameter('events', []) as string[],
-			roomPrefix: String(this.getNodeParameter('roomPrefix', '') ?? ''),
-			participantKind: String(this.getNodeParameter('participantKind', 'any')),
+			roomPrefix: String(options.roomPrefix ?? ''),
+			participantKind: String(options.participantKind ?? 'any'),
 		};
 		const needsParticipant = filter.participantKind !== 'any';
 		if (!matches(event, filter) || (needsParticipant && !event.participant)) return {};

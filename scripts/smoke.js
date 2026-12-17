@@ -4,10 +4,12 @@ const {
 	buildRequest,
 	buildAccessToken,
 	redact,
+	twirpPath,
 	twirpUrl,
 	withTrunkAuth,
 } = require('../dist/nodes/LiveKit/operations.js');
-const { signToken, verifyToken } = require('../dist/nodes/LiveKit/token.js');
+const { GRANTS_HEADER, signToken, verifyToken } = require('../dist/nodes/LiveKit/token.js');
+const { LiveKitApi } = require('../dist/credentials/LiveKitApi.credentials.js');
 
 const url = process.env.LIVEKIT_URL;
 const apiKey = process.env.LIVEKIT_API_KEY;
@@ -24,13 +26,24 @@ const results = [];
 async function call(resource, operation, params, secret = apiSecret, auth) {
 	let request = buildRequest(resource, operation, getter(params));
 	if (auth) request = withTrunkAuth(request, auth);
-	const token = signToken(
-		{ video: request.video ?? {}, ...(request.sip ? { sip: request.sip } : {}) },
-		{ apiKey, apiSecret: secret, ttlSeconds: 60 },
+	// Same path as the node: grants header, then the credential's authenticate signs and sets the base URL.
+	const options = await new LiveKitApi().authenticate(
+		{ serverUrl: url, apiKey, apiSecret: secret },
+		{
+			method: 'POST',
+			url: twirpPath(request.service, request.method),
+			headers: {
+				'Content-Type': 'application/json',
+				[GRANTS_HEADER]: JSON.stringify({
+					video: request.video ?? {},
+					...(request.sip ? { sip: request.sip } : {}),
+				}),
+			},
+		},
 	);
-	const res = await fetch(twirpUrl(url, request.service, request.method), {
+	const res = await fetch(options.baseURL + options.url, {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+		headers: options.headers,
 		body: JSON.stringify(request.body),
 	});
 	const text = await res.text();

@@ -24,16 +24,21 @@ export function list(value: unknown): string[] {
 		.filter(Boolean);
 }
 
+// Parses JSON; returns undefined on invalid input.
+function parseJson(value: string): unknown {
+	try {
+		return JSON.parse(value);
+	} catch {
+		return undefined;
+	}
+}
+
 // Parses a JSON object field into a string map.
 export function stringMap(value: unknown, field: string): Record<string, string> | undefined {
 	if (value === undefined || value === null || value === '') return undefined;
-	let parsed = value;
+	let parsed: unknown = value;
 	if (typeof value === 'string') {
-		try {
-			parsed = JSON.parse(value);
-		} catch {
-			throw new Error(`${field} must be a JSON object`);
-		}
+		parsed = parseJson(value);
 	}
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 		throw new Error(`${field} must be a JSON object`);
@@ -400,7 +405,10 @@ export function withTrunkAuth(request: ApiRequest, auth: TrunkAuth): ApiRequest 
 	if (!auth.username || !auth.password) throw new Error('Trunk auth credential is incomplete');
 	return {
 		...request,
-		body: { ...request.body, trunk: { ...trunk, auth_username: auth.username, auth_password: auth.password } },
+		body: {
+			...request.body,
+			trunk: { ...trunk, auth_username: auth.username, auth_password: auth.password },
+		},
 	};
 }
 
@@ -453,14 +461,10 @@ export function buildAccessToken(get: Getter): { claims: TokenClaims; identity: 
 	return { claims, identity };
 }
 
-// Twirp endpoint on the credential's server. Accepts http(s) and ws(s) URLs without user info, query or fragment.
-export function twirpUrl(serverUrl: string, service: string, method: string): string {
-	let url: URL;
-	try {
-		url = new URL(serverUrl.trim());
-	} catch {
-		throw new Error('Server URL is not a valid URL');
-	}
+// Base URL of the credential's server. Accepts http(s) and ws(s) URLs without user info, query or fragment.
+export function serverBase(serverUrl: string): string {
+	const url = URL.canParse(serverUrl.trim()) ? new URL(serverUrl.trim()) : undefined;
+	if (!url) throw new Error('Server URL is not a valid URL');
 	if (!['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol)) {
 		throw new Error('Server URL must use http, https, ws or wss');
 	}
@@ -468,6 +472,15 @@ export function twirpUrl(serverUrl: string, service: string, method: string): st
 		throw new Error('Server URL must not contain user info, a query or a fragment');
 	}
 	const scheme = url.protocol === 'wss:' || url.protocol === 'https:' ? 'https' : 'http';
-	const path = url.pathname.replace(/\/+$/, '');
-	return `${scheme}://${url.host}${path}/twirp/livekit.${service}/${method}`;
+	return `${scheme}://${url.host}${url.pathname.replace(/\/+$/, '')}`;
+}
+
+// Twirp path of a LiveKit server API method.
+export function twirpPath(service: string, method: string): string {
+	return `/twirp/livekit.${service}/${method}`;
+}
+
+// Full Twirp endpoint on the credential's server.
+export function twirpUrl(serverUrl: string, service: string, method: string): string {
+	return serverBase(serverUrl) + twirpPath(service, method);
 }
