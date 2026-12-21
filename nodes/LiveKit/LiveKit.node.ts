@@ -56,16 +56,7 @@ export class LiveKit implements INodeType {
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
-		credentials: [
-			{ name: 'liveKitApi', required: true },
-			{
-				name: 'liveKitSipTrunkAuthApi',
-				required: true,
-				displayOptions: {
-					show: { resource: ['sipTrunk'], operation: ['create'], trunkAuthentication: ['digest'] },
-				},
-			},
-		],
+		credentials: [{ name: 'liveKitApi', required: true }],
 		properties,
 	};
 
@@ -89,11 +80,17 @@ export class LiveKit implements INodeType {
 					operation === 'create' &&
 					get('trunkAuthentication', 'none') === 'digest'
 				) {
-					const auth = await this.getCredentials('liveKitSipTrunkAuthApi', i);
-					request = withTrunkAuth(request, {
-						username: String(auth.username ?? ''),
-						password: String(auth.password ?? ''),
-					});
+					const auth = await this.getCredentials('liveKitApi', i);
+					const username = String(auth.sipTrunkUsername ?? '');
+					const password = String(auth.sipTrunkPassword ?? '');
+					if (!username || !password) {
+						throw new NodeOperationError(
+							this.getNode(),
+							'Digest authentication needs SIP Trunk Username and SIP Trunk Password in the LiveKit API credential',
+							{ itemIndex: i },
+						);
+					}
+					request = withTrunkAuth(request, { username, password });
 				}
 				const claims = { video: request.video ?? {}, ...(request.sip ? { sip: request.sip } : {}) };
 				const options: IHttpRequestOptions = {

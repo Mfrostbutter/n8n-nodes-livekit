@@ -67,10 +67,11 @@ after(() => server.close());
 function executeContext(items: Record<string, unknown>[], continueOnFail = false) {
 	return {
 		getInputData: () => items.map((json) => ({ json })),
-		getCredentials: async (name: string) =>
-			name === 'liveKitSipTrunkAuthApi'
-				? { username: 'trunk-user', password: 'not-a-real-password' }
-				: creds,
+		getCredentials: async () => ({
+			...creds,
+			sipTrunkUsername: 'trunk-user',
+			sipTrunkPassword: 'not-a-real-password',
+		}),
 		getNodeParameter: (name: string, i: number, fallback?: unknown) =>
 			name in items[i] ? items[i][name] : fallback,
 		getNode: () => ({ name: 'LiveKit', type: 'liveKit', typeVersion: 1, parameters: {} }),
@@ -280,4 +281,18 @@ test('a trunk without digest auth sends no auth fields', async () => {
 	await run([{ resource: 'sipTrunk', operation: 'create', trunkType: 'inbound', trunkName: 'in' }]);
 	assert.equal('auth_username' in seen[0].body.trunk, false);
 	assert.equal('auth_password' in seen[0].body.trunk, false);
+});
+
+test('digest trunk auth without a username or password in the credential fails clearly', async () => {
+	const ctx = executeContext([
+		{
+			resource: 'sipTrunk',
+			operation: 'create',
+			trunkType: 'inbound',
+			trunkName: 'in',
+			trunkAuthentication: 'digest',
+		},
+	]);
+	ctx.getCredentials = async () => ({ ...creds, sipTrunkUsername: '', sipTrunkPassword: '' });
+	await assert.rejects(new LiveKit().execute.call(ctx as any), /SIP Trunk Username/);
 });

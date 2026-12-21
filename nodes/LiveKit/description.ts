@@ -620,7 +620,7 @@ export const properties: INodeProperties[] = [
 		type: 'options',
 		default: 'none',
 		description:
-			'Digest authentication takes the username and password from a LiveKit SIP Trunk Auth credential',
+			'Digest authentication takes SIP Trunk Username and SIP Trunk Password from the LiveKit API credential',
 		options: [
 			{ name: 'Digest (Username and Password)', value: 'digest' },
 			{ name: 'None', value: 'none' },

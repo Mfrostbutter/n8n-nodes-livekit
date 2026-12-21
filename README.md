@@ -14,8 +14,7 @@ agreement. It is not affiliated with LiveKit.
 
 | Part | Type name | What it does |
 |---|---|---|
-| Credential | `liveKitApi` | Server URL, API key, API secret |
-| Credential | `liveKitSipTrunkAuthApi` | Username and password for SIP trunk digest authentication |
+| Credential | `liveKitApi` | Server URL, API key, API secret; optional SIP trunk username and password for digest authentication |
 | LiveKit | `liveKit` | Rooms, participants, SIP transfer and outbound call, agent dispatch, access tokens. Usable as an AI Agent tool. |
 | LiveKit Trigger | `liveKitTrigger` | Starts a workflow on a LiveKit webhook event, signature verified |
 
@@ -35,7 +34,8 @@ Every API request carries a token signed for that request: 60 s lifetime, only
 the grants the operation needs.
 
 Trunk digest authentication takes its username and password from the
-`liveKitSipTrunkAuthApi` credential, never from a node field. Trunk passwords
+optional SIP Trunk fields of the `liveKitApi` credential, never from a node field.
+Use a second LiveKit API credential for a trunk with a different login. Trunk passwords
 are stripped from every API response before it reaches the workflow.
 
 Not covered: dispatch rule PINs.

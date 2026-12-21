@@ -45,6 +45,22 @@ export class LiveKitApi implements ICredentialType {
 			default: '',
 			required: true,
 		},
+		{
+			displayName: 'SIP Trunk Username',
+			name: 'sipTrunkUsername',
+			type: 'string',
+			default: '',
+			description:
+				'Optional. Digest username for SIP Trunk create with Digest authentication. Inbound: what the caller must present. Outbound: what LiveKit presents to the provider.',
+		},
+		{
+			displayName: 'SIP Trunk Password',
+			name: 'sipTrunkPassword',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description: 'Optional. Digest password that goes with the SIP Trunk Username',
+		},
 	];
 
 	// Signs a short-lived token with the grants the node sent for this request and points it at the server.
