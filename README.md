@@ -1,3 +1,5 @@
+> **Moved.** This package now lives at https://github.com/n8n-io/n8n-nodes-livekit. This repository is archived and gets no updates.
+
 # n8n-nodes-livekit
 
 LiveKit control-plane nodes for n8n. No audio: the nodes call LiveKit's server
