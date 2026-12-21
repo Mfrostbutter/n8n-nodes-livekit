@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"description": "LiveKit control-plane nodes for n8n: rooms, participants, SIP, agent dispatch, access tokens and webhook events",
 	"license": "MIT",
-	"homepage": "https://github.com/Mfrostbutter/n8n-nodes-livekit#readme",
+	"homepage": "https://github.com/n8n-io/n8n-nodes-livekit#readme",
 	"keywords": [
 		"n8n-community-node-package",
 		"n8n",
@@ -12,12 +12,16 @@
 		"voice",
 		"webrtc"
 	],
+	"author": {
+		"name": "Michael Frostbutter",
+		"email": "michael.frostbutter@n8n.io"
+	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/Mfrostbutter/n8n-nodes-livekit.git"
+		"url": "git+https://github.com/n8n-io/n8n-nodes-livekit.git"
 	},
 	"bugs": {
-		"url": "https://github.com/Mfrostbutter/n8n-nodes-livekit/issues"
+		"url": "https://github.com/n8n-io/n8n-nodes-livekit/issues"
 	},
 	"engines": {
 		"node": ">=22.0.0"
